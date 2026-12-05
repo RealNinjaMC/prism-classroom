@@ -99,3 +99,24 @@ def test_student_socket_ignores_binary_frames(client):
         student.send_json({"type": "ping"})
 
         assert read_until(student, "pong") == {"type": "pong"}
+
+
+def test_unfinished_caption_line_is_cleared_when_captioning_stops(client):
+    with (
+        client.websocket_connect("/ws/student") as student,
+        client.websocket_connect("/ws/teacher") as teacher,
+    ):
+        read_until(student, "history")
+        teacher.send_json({"type": "start"})
+        read_until(student, "status", live=True)
+        teacher.send_bytes(pcm(speech(1.0)))
+        teacher.send_json({"type": "stop"})
+
+        before_end = []
+        for _ in range(MAX_MESSAGES):
+            message = student.receive_json()
+            if message["type"] == "status" and message.get("live") is False:
+                break
+            before_end.append(message)
+
+    assert {"type": "partial", "text": ""} in before_end

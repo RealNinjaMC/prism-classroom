@@ -66,6 +66,8 @@ class ClassSession:
 
     async def set_live(self, live: bool) -> None:
         self.live = live
+        if not live:
+            await self._broadcast({"type": "partial", "text": ""})
         await self.broadcast_status()
 
     async def mark_confused(self) -> None:
