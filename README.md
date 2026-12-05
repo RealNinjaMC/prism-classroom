@@ -94,7 +94,7 @@ You need Python 3.12 and [uv](https://docs.astral.sh/uv/). For full summaries, i
 [Ollama](https://ollama.com); Prism still works without it.
 
 ```bash
-git clone https://github.com/OWNER/REPO.git prism
+git clone https://github.com/RealNinjaMC/prism-classroom.git prism
 cd prism
 uv sync
 uv run python scripts/download_models.py   # Whisper small.en and qwen2.5:3b, about 2.5 GB

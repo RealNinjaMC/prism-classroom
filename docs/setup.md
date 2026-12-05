@@ -19,7 +19,7 @@ Setup needs internet once, to download the models. After that Prism runs offline
 
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh
-git clone https://github.com/OWNER/REPO.git prism
+git clone https://github.com/RealNinjaMC/prism-classroom.git prism
 cd prism
 uv sync
 uv run python scripts/download_models.py
@@ -36,7 +36,7 @@ Install uv from PowerShell, then use the same commands:
 
 ```powershell
 powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
-git clone https://github.com/OWNER/REPO.git prism
+git clone https://github.com/RealNinjaMC/prism-classroom.git prism
 cd prism
 uv sync
 uv run python scripts/download_models.py
@@ -54,7 +54,7 @@ WSL.
 
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh
-git clone https://github.com/OWNER/REPO.git prism
+git clone https://github.com/RealNinjaMC/prism-classroom.git prism
 cd prism
 uv sync
 uv run python scripts/download_models.py
