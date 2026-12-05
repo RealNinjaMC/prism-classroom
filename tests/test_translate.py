@@ -153,3 +153,30 @@ def test_translation_reports_a_broken_model_folder_instead_of_crashing(tmp_path,
 
     assert load_translator(Settings(data_dir=tmp_path, nllb_dir=model_dir)) is None
     assert "Translation is off" in caplog.text
+
+
+class TruncatingModel(UppercaseModel):
+    def translate_batch(self, source, target_prefix, **options):
+        limit = options["max_decoding_length"]
+        results = super().translate_batch(source, target_prefix, **options)
+        for result in results:
+            result.hypotheses[0] = result.hypotheses[0][:limit]
+        return results
+
+
+def test_long_text_is_translated_sentence_by_sentence_without_losing_the_end():
+    model = TruncatingModel()
+    translator = NllbTranslator(model, WordTokenizer())
+    sentences = [" ".join(["leaf"] * 150) + ".", " ".join(["root"] * 150) + "."]
+
+    (translated,) = translator.translate([" ".join(sentences)], "kan_Knda")
+
+    assert translated == " ".join(s.upper() for s in sentences)
+    assert len(model.calls[0]["source"]) == 2
+
+
+def test_one_very_long_sentence_is_not_cut_short():
+    translator = NllbTranslator(TruncatingModel(), WordTokenizer())
+    sentence = " ".join(["stomata"] * 400)
+
+    assert translator.translate([sentence], "hin_Deva") == [sentence.upper()]

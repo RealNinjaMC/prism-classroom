@@ -1,3 +1,4 @@
+import re
 import threading
 from collections import OrderedDict
 from concurrent.futures import Future
@@ -8,6 +9,8 @@ SUPPORTED = {"kan_Knda": "Kannada", "hin_Deva": "Hindi"}
 SOURCE_LANGUAGE = "eng_Latn"
 END_OF_SENTENCE = "</s>"
 TOKENIZER_FILE = "sentencepiece.bpe.model"
+MIN_DECODING_LENGTH = 256
+SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 
 
 class Translator(Protocol):
@@ -40,6 +43,15 @@ class NllbTranslator:
     def translate(self, texts: list[str], target: str) -> list[str]:
         if target not in SUPPORTED:
             raise ValueError(f"Unsupported language {target}")
+        split = [SENTENCE_END.split(text.strip()) if text.strip() else [text] for text in texts]
+        pieces = self._translate_sentences([p for sentences in split for p in sentences], target)
+        joined: list[str] = []
+        for sentences in split:
+            joined.append(" ".join(pieces[: len(sentences)]))
+            pieces = pieces[len(sentences) :]
+        return joined
+
+    def _translate_sentences(self, texts: list[str], target: str) -> list[str]:
         results = {i: text for i, text in enumerate(texts) if not text.strip()}
         mine: dict[tuple[str, str], Future[str]] = {}
         waiting: dict[int, Future[str]] = {}
@@ -85,8 +97,12 @@ class NllbTranslator:
             [SOURCE_LANGUAGE, *self._tokenizer.encode(text, out_type=str), END_OF_SENTENCE]
             for text in texts
         ]
+        longest = max(len(tokens) for tokens in source)
         outputs = self._model.translate_batch(
-            source, target_prefix=[[target]] * len(texts), beam_size=2, max_decoding_length=256
+            source,
+            target_prefix=[[target]] * len(texts),
+            beam_size=2,
+            max_decoding_length=max(MIN_DECODING_LENGTH, 2 * longest),
         )
         return [self._tokenizer.decode(output.hypotheses[0][1:]) for output in outputs]
 
