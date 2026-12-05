@@ -1,5 +1,6 @@
 import threading
 from collections import OrderedDict
+from concurrent.futures import Future
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -22,6 +23,7 @@ class NllbTranslator:
         self._cache: OrderedDict[tuple[str, str], str] = OrderedDict()
         self._cache_size = cache_size
         self._lock = threading.Lock()
+        self._in_flight: dict[tuple[str, str], Future[str]] = {}
 
     @classmethod
     def load(cls, model_dir: Path, threads: int = 2) -> "NllbTranslator":
@@ -39,19 +41,44 @@ class NllbTranslator:
         if target not in SUPPORTED:
             raise ValueError(f"Unsupported language {target}")
         results = {i: text for i, text in enumerate(texts) if not text.strip()}
+        mine: dict[tuple[str, str], Future[str]] = {}
+        waiting: dict[int, Future[str]] = {}
         with self._lock:
             for i, text in enumerate(texts):
-                if i not in results and (text, target) in self._cache:
-                    self._cache.move_to_end((text, target))
-                    results[i] = self._cache[(text, target)]
-        missing = [i for i in range(len(texts)) if i not in results]
-        if missing:
-            translated = self._run([texts[i] for i in missing], target)
-            with self._lock:
-                for i, text in zip(missing, translated, strict=True):
-                    results[i] = text
-                    self._remember((texts[i], target), text)
+                key = (text, target)
+                if i in results:
+                    continue
+                if key in self._cache:
+                    self._cache.move_to_end(key)
+                    results[i] = self._cache[key]
+                elif key in self._in_flight:
+                    waiting[i] = self._in_flight[key]
+                else:
+                    mine[key] = self._in_flight[key] = Future()
+                    waiting[i] = mine[key]
+        if mine:
+            self._translate_owned(mine, target)
+        for i, pending in waiting.items():
+            results[i] = pending.result()
         return [results[i] for i in range(len(texts))]
+
+    def _translate_owned(self, owned: dict[tuple[str, str], Future[str]], target: str) -> None:
+        keys = list(owned)
+        try:
+            translated = self._run([text for text, _ in keys], target)
+        except BaseException as error:
+            with self._lock:
+                for key in keys:
+                    del self._in_flight[key]
+            for pending in owned.values():
+                pending.set_exception(error)
+            raise
+        with self._lock:
+            for key, text in zip(keys, translated, strict=True):
+                self._remember(key, text)
+                del self._in_flight[key]
+        for key, text in zip(keys, translated, strict=True):
+            owned[key].set_result(text)
 
     def _run(self, texts: list[str], target: str) -> list[str]:
         source = [

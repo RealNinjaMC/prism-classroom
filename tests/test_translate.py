@@ -1,4 +1,6 @@
 import dataclasses
+import time
+from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 
 import pytest
@@ -29,6 +31,27 @@ class UppercaseModel:
             SimpleNamespace(hypotheses=[[prefix[0], *(t.upper() for t in tokens[1:-1])]])
             for tokens, prefix in zip(source, target_prefix, strict=True)
         ]
+
+
+class SlowModel:
+    def __init__(self, inner: UppercaseModel) -> None:
+        self.inner = inner
+
+    def translate_batch(self, source, target_prefix, **options):
+        time.sleep(0.2)
+        return self.inner.translate_batch(source, target_prefix, **options)
+
+
+class FailingOnceModel:
+    def __init__(self, inner: UppercaseModel) -> None:
+        self.inner = inner
+        self.failed = False
+
+    def translate_batch(self, source, target_prefix, **options):
+        if not self.failed:
+            self.failed = True
+            raise RuntimeError("model crashed")
+        return self.inner.translate_batch(source, target_prefix, **options)
 
 
 @pytest.fixture
@@ -65,6 +88,27 @@ def test_repeated_text_is_served_from_cache(translator, model):
         [["eng_Latn", "inside", "the", "leaf", "</s>"]],
         [["eng_Latn", "oxygen", "</s>"]],
     ]
+
+
+def test_students_asking_at_once_share_one_translation(model):
+    slow = SlowModel(model)
+    translator = NllbTranslator(slow, WordTokenizer())
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(lambda _: translator.translate(["oxygen"], "kan_Knda"), range(8)))
+
+    assert results == [["OXYGEN"]] * 8
+    assert len(model.calls) == 1
+
+
+def test_a_failed_translation_is_not_remembered(model):
+    broken = FailingOnceModel(model)
+    translator = NllbTranslator(broken, WordTokenizer())
+
+    with pytest.raises(RuntimeError):
+        translator.translate(["oxygen"], "kan_Knda")
+
+    assert translator.translate(["oxygen"], "kan_Knda") == ["OXYGEN"]
 
 
 def test_cache_is_per_language(translator, model):
