@@ -90,14 +90,21 @@ async function requestTranslation(text, target) {
   return (await response.json()).text;
 }
 
+let showRequests = 0;
+
 function show(element, text, lang) {
+  const request = String(++showRequests);
+  element.dataset.request = request;
+  const current = () => element.dataset.request === request;
   return translated(text).then(
     (result) => {
+      if (!current()) return result;
       element.textContent = result;
       element.lang = lang === "en" ? "en" : SPEECH_LANG[lang];
       return result;
     },
     () => {
+      if (!current()) return text;
       element.textContent = text;
       element.lang = "en";
       return text;
