@@ -31,6 +31,13 @@ class SummaryService:
             self._requested_again.add(session.id)
         await asyncio.shield(task)
 
+    async def close(self) -> None:
+        running = list(self._running.values())
+        for task in running:
+            task.cancel()
+        await asyncio.gather(*running, return_exceptions=True)
+        self._running.clear()
+
     async def _refresh_until_current(self, session: ClassSession) -> None:
         while True:
             self._requested_again.discard(session.id)

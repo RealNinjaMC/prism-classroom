@@ -16,6 +16,7 @@ log = logging.getLogger(__name__)
 
 AudioSource = Literal["mic", "upload"]
 DEFAULT_TITLE = "Untitled lecture"
+WORKER_STOP_TIMEOUT_S = 5.0
 
 
 class ClassroomBusy(Exception):
@@ -33,6 +34,8 @@ class Classroom:
         self._idle = asyncio.Event()
         self._idle.set()
         self._tasks: set[asyncio.Task[None]] = set()
+        self._worker_running: AsrWorker | None = None
+        self._closed = False
 
     async def new_session(self, title: str) -> ClassSession:
         if self.source is not None:
@@ -66,6 +69,13 @@ class Classroom:
             self._spawn(self.engines.summaries.refresh(self.session))
 
     async def close(self) -> None:
+        self._closed = True
+        worker = self._worker_running
+        if worker is not None:
+            worker.cancel()
+            await asyncio.to_thread(worker.join, WORKER_STOP_TIMEOUT_S)
+        if self.engines.summaries is not None:
+            await self.engines.summaries.close()
         for task in list(self._tasks):
             task.cancel()
         await asyncio.gather(*self._tasks, return_exceptions=True)
@@ -88,20 +98,29 @@ class Classroom:
             emit_partials=emit_partials,
             start_s=segments[-1].end if segments else 0.0,
         )
-        return AsrWorker(
+        self._worker_running = AsrWorker(
             streamer,
             on_event=lambda event: self._from_thread(loop, lambda: self._handle(event)),
             on_finished=lambda: self._from_thread(loop, self._finished),
         )
+        return self._worker_running
 
     def _from_thread(
         self,
         loop: asyncio.AbstractEventLoop,
         make: Callable[[], Coroutine[Any, Any, None]],
     ) -> None:
-        loop.call_soon_threadsafe(lambda: self._spawn(make()))
+        if self._closed or loop.is_closed():
+            return
+        try:
+            loop.call_soon_threadsafe(lambda: self._spawn(make()))
+        except RuntimeError:
+            log.debug("Event loop closed before a caption could be delivered")
 
     def _spawn(self, coroutine: Coroutine[Any, Any, None]) -> None:
+        if self._closed:
+            coroutine.close()
+            return
         task = asyncio.create_task(coroutine)
         self._tasks.add(task)
         task.add_done_callback(self._task_done)
@@ -123,6 +142,7 @@ class Classroom:
     async def _finished(self) -> None:
         async with self._lock:
             self.source = None
+            self._worker_running = None
             await self.session.set_live(False)
             self._idle.set()
             self.refresh_summary()

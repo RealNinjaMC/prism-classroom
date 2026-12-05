@@ -188,3 +188,26 @@ async def test_refresh_without_new_text_does_nothing(tmp_path):
 
     assert client.calls == []
     assert empty.summary is None
+
+
+async def test_closing_the_classroom_stops_a_summary_that_is_running(tmp_path):
+    from prism.classroom import Classroom
+    from prism.config import Settings
+    from prism.engines import Engines
+    from tests.fakes import EnergyVad, ScriptedTranscriber
+
+    store = Store(tmp_path / "prism.db")
+    service = SummaryService(
+        summarizer(FakeOllama(json.dumps(VALID), delay=0.3)), TextRankSummarizer()
+    )
+    engines = Engines(ScriptedTranscriber(), EnergyVad(), service, None)
+    classroom = Classroom(store, engines, Settings(data_dir=tmp_path))
+    await classroom.session.handle_event(CaptionEvent("final", LECTURE, 0.0, 30.0))
+    classroom.refresh_summary()
+    await asyncio.sleep(0.05)
+
+    await classroom.close()
+    store.close()
+    await asyncio.sleep(0.4)
+
+    assert classroom.session.summary is None

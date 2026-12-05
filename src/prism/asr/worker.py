@@ -29,6 +29,7 @@ class AsrWorker:
         self._on_event = on_event
         self._on_finished = on_finished
         self._inbox: queue.Queue[object] = queue.Queue()
+        self._cancelled = threading.Event()
         self._thread = threading.Thread(target=self._run, name="prism-asr", daemon=True)
         self._thread.start()
 
@@ -42,8 +43,15 @@ class AsrWorker:
     def finish(self) -> None:
         self._inbox.put(_FINISH)
 
+    def cancel(self) -> None:
+        self._cancelled.set()
+        self._inbox.put(_FINISH)
+
     def join(self, timeout: float | None = None) -> None:
         self._thread.join(timeout)
+
+    def is_alive(self) -> bool:
+        return self._thread.is_alive()
 
     def _run(self) -> None:
         finishing = False
@@ -51,13 +59,17 @@ class AsrWorker:
             pending = [self._inbox.get()]
             while not self._inbox.empty():
                 pending.append(self._inbox.get_nowait())
+            if self._cancelled.is_set():
+                return
             finishing = pending[-1] is _FINISH
             audio = [item for item in pending if isinstance(item, np.ndarray)]
             if audio:
                 merged = np.concatenate(audio)
                 self._safely(lambda chunk=merged: self._streamer.feed(chunk))
+        if self._cancelled.is_set():
+            return
         self._safely(self._streamer.flush)
-        if self._on_finished is not None:
+        if self._on_finished is not None and not self._cancelled.is_set():
             self._on_finished()
 
     def _safely(self, step: Callable[[], list[CaptionEvent]]) -> None:
@@ -67,4 +79,6 @@ class AsrWorker:
             log.exception("Speech recognition failed on an audio chunk")
             return
         for event in events:
+            if self._cancelled.is_set():
+                return
             self._on_event(event)

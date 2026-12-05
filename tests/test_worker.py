@@ -89,3 +89,33 @@ def test_uploaded_recording_gets_one_caption_per_sentence():
 
     assert finished.wait(5)
     assert len(events) == 6
+
+
+def test_cancelled_worker_stops_without_reporting(tmp_path):
+    import threading
+    import time
+
+    started = threading.Event()
+
+    class SlowTranscriber(ScriptedTranscriber):
+        def transcribe(self, audio, prompt):
+            started.set()
+            time.sleep(0.2)
+            return super().transcribe(audio, prompt)
+
+    events, finished = [], []
+    streamer = StreamingTranscriber(SlowTranscriber(), EnergyVad())
+    worker = AsrWorker(streamer, events.append, lambda: finished.append(True))
+    lecture = np.concatenate([speech(1.0), silence(1.0)])
+    worker.push_array(lecture)
+    started.wait(1)
+    for _ in range(20):
+        worker.push_array(lecture)
+    worker.finish()
+
+    worker.cancel()
+    worker.join(1)
+
+    assert not worker.is_alive()
+    assert finished == []
+    assert len(events) <= 1
