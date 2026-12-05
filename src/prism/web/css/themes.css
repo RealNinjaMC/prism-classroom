@@ -1,0 +1,81 @@
+@font-face {
+  font-family: "OpenDyslexic";
+  src: url("../fonts/opendyslexic-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "OpenDyslexic";
+  src: url("../fonts/opendyslexic-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --reading-size: 22px;
+  --reading-leading: 1.6;
+  --reading-measure: 46rem;
+  --header-bg: var(--board);
+  --header-ink: var(--chalk);
+  --header-dim: var(--chalk-dim);
+  --line: var(--board);
+  --action: var(--board);
+  --action-ink: var(--chalk);
+  --notice: #fff4d6;
+}
+
+:root[data-theme="dark"] {
+  --surface: #131d1a;
+  --panel: #1b2824;
+  --ink: #e8eeea;
+  --graphite: #a9b5af;
+  --rule: #33433d;
+  --header-bg: #0d1513;
+  --line: #c9d4ce;
+  --action: #c9d4ce;
+  --action-ink: #131d1a;
+  --live: #ff7a8a;
+  --focus: #79b8ff;
+  --notice: #4a3b10;
+  color-scheme: dark;
+}
+
+:root[data-theme="contrast"] {
+  --surface: #000000;
+  --panel: #000000;
+  --ink: #ffff00;
+  --graphite: #ffffff;
+  --rule: #ffff00;
+  --header-bg: #000000;
+  --header-ink: #ffff00;
+  --header-dim: #ffffff;
+  --line: #ffff00;
+  --action: #ffff00;
+  --action-ink: #000000;
+  --live: #ffffff;
+  --focus: #00ffff;
+  --notice: #000000;
+  color-scheme: dark;
+}
+
+:root[data-theme="cream"] {
+  --surface: #fbf6e9;
+  --panel: #f3ecdb;
+  --ink: #2a2520;
+  --graphite: #5c544b;
+  --rule: #e3d9c4;
+  --header-bg: #3d3428;
+  --header-ink: #fbf6e9;
+  --header-dim: #e3d9c4;
+  --line: #3d3428;
+  --action: #3d3428;
+  --action-ink: #fbf6e9;
+  --notice: #f6e3b4;
+}
+
+:root.dyslexia-font .reading {
+  font-family: "OpenDyslexic", var(--font);
+}
