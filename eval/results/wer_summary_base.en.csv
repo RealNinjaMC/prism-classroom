@@ -1,0 +1,2 @@
+model,dataset,utterances,audio_min,wer,real_time_factor
+base.en,librispeech-test-clean,100,13.3,0.0531,0.052
