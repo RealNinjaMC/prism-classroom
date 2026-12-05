@@ -45,7 +45,8 @@ const ui = {
 const state = {
   recording: false,
   live: false,
-  uploading: false,
+  starting: false,
+  upload: null,
   captions: 0,
   audio: null,
   startedAt: 0,
@@ -69,9 +70,9 @@ function render() {
   ui.recordClock.hidden = !state.recording;
   ui.recordButton.textContent = state.recording ? "Stop captions" : "Start captions";
   ui.recordButton.setAttribute("aria-pressed", String(state.recording));
-  ui.recordButton.disabled = captioningUpload;
+  ui.recordButton.disabled = captioningUpload || state.starting;
   ui.micSelect.disabled = state.recording;
-  ui.uploadForm.querySelector("button").disabled = state.live || state.uploading;
+  ui.uploadForm.querySelector("button").disabled = state.live || state.upload !== null;
   ui.lectureForm.querySelector("button").disabled = state.live;
   ui.empty.hidden = state.captions > 0 || ui.partial.textContent !== "";
   ui.count.textContent = state.captions ? `${plural(state.captions, "caption")} so far` : "No captions yet";
@@ -91,6 +92,7 @@ function keepLatestInView(wasNearBottom) {
 
 function captionItem(caption) {
   const item = document.createElement("li");
+  item.dataset.id = caption.id;
   const time = document.createElement("time");
   time.textContent = clock(caption.start);
   const text = document.createElement("span");
@@ -100,6 +102,8 @@ function captionItem(caption) {
 }
 
 function addCaption(caption) {
+  const last = ui.transcript.lastElementChild;
+  if (last && caption.id <= Number(last.dataset.id)) return;
   const follow = nearBottom();
   ui.transcript.append(captionItem(caption));
   ui.partial.textContent = "";
@@ -123,11 +127,21 @@ function renderStatus(status) {
   ui.confused.textContent = status.confused;
   if (status.confused > 0) ui.confused.dataset.raised = "";
   else delete ui.confused.dataset.raised;
-  if (!status.live && state.uploading) {
-    state.uploading = false;
-    say(ui.uploadMessage, "Finished captioning the recording.");
-  }
+  trackUpload(status);
   render();
+}
+
+function trackUpload(status) {
+  const upload = state.upload;
+  if (!upload) return;
+  if (status.live && !state.recording) upload.sawLive = true;
+  else if (!status.live && upload.sawLive) upload.finished = true;
+  if (upload.finished && upload.accepted) finishUpload();
+}
+
+function finishUpload() {
+  state.upload = null;
+  say(ui.uploadMessage, "Finished captioning the recording.");
 }
 
 function renderSummary(summary) {
@@ -178,15 +192,18 @@ connect("/ws/student", {
 const control = connect("/ws/teacher", {
   onMessage(message) {
     if (message.type === "state") {
+      state.starting = false;
       if (message.recording) beginClock();
       else stopLocally();
     } else if (message.type === "error") {
+      state.starting = false;
       stopLocally();
       say(ui.micMessage, message.message, "error");
     }
   },
   onStatus(status) {
-    if (status !== "open" && state.recording) {
+    if (status !== "open" && (state.recording || state.starting)) {
+      state.starting = false;
       stopLocally();
       say(ui.micMessage, "Recording stopped because the connection dropped. Press Start captions to continue.", "error");
     }
@@ -291,7 +308,9 @@ ui.recordButton.addEventListener("click", async () => {
     render();
     return;
   }
-  if (!control.send({ type: "start" })) {
+  if (control.send({ type: "start" })) {
+    state.starting = true;
+  } else {
     closeMicrophone();
     say(ui.micMessage, "Not connected to the Prism server yet. Try again in a moment.", "error");
   }
@@ -332,23 +351,24 @@ ui.uploadForm.addEventListener("submit", (event) => {
     ui.uploadProgress.hidden = true;
     const reply = request.response ?? {};
     if (request.status === 202) {
-      state.uploading = true;
-      say(ui.uploadMessage, `Captioning ${clock(reply.duration_s)} of audio. Captions appear as each sentence is ready.`);
+      state.upload.accepted = true;
       ui.uploadForm.reset();
+      if (state.upload.finished) finishUpload();
+      else say(ui.uploadMessage, `Captioning ${clock(reply.duration_s)} of audio. Captions appear as each sentence is ready.`);
     } else {
-      state.uploading = false;
+      state.upload = null;
       const reason = typeof reply.detail === "string" ? reply.detail : `Upload failed (${request.status})`;
       say(ui.uploadMessage, reason, "error");
     }
     render();
   });
   request.addEventListener("error", () => {
-    state.uploading = false;
+    state.upload = null;
     ui.uploadProgress.hidden = true;
     say(ui.uploadMessage, "The upload did not reach the Prism server. Check it is still running.", "error");
     render();
   });
-  state.uploading = true;
+  state.upload = { sawLive: false, finished: false, accepted: false };
   ui.uploadProgress.value = 0;
   ui.uploadProgress.hidden = false;
   say(ui.uploadMessage, `Uploading ${file.name}`);
