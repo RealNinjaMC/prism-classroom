@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from prism import __version__
 from prism.classroom import Classroom, ClassroomBusy
 from prism.export import notes_markdown
-from prism.network import is_local, lan_addresses
+from prism.network import is_teacher, lan_addresses
 from prism.translate import SUPPORTED
 
 READ_CHUNK = 1024 * 1024
@@ -33,7 +33,8 @@ def classroom_of(request: Request) -> Classroom:
 
 
 def require_teacher(request: Request) -> None:
-    if not is_local(request.client.host if request.client else None):
+    client_host = request.client.host if request.client else None
+    if not is_teacher(client_host, request.headers.get("origin"), request.headers.get("host")):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the teacher's computer can do this")
 
 
@@ -67,6 +68,7 @@ async def new_session(body: NewSession, request: Request) -> dict[str, Any]:
 
 @router.post("/summary/refresh", status_code=status.HTTP_202_ACCEPTED)
 async def refresh_summary(request: Request) -> dict[str, str]:
+    require_teacher(request)
     classroom = classroom_of(request)
     if classroom.engines.summaries is None:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Summaries are turned off")

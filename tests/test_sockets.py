@@ -69,6 +69,18 @@ def test_teacher_socket_rejects_remote_client(remote_client):
     assert closed.value.code == 1008
 
 
+def test_teacher_socket_rejects_other_websites(client):
+    with (
+        pytest.raises(WebSocketDisconnect) as closed,
+        client.websocket_connect(
+            "/ws/teacher", headers={"Origin": "http://evil.example"}
+        ) as teacher,
+    ):
+        teacher.receive_json()
+
+    assert closed.value.code == 1008
+
+
 def test_confused_is_rate_limited_per_student(client):
     with client.websocket_connect("/ws/student") as student:
         read_until(student, "history")

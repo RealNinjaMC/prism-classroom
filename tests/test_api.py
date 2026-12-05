@@ -22,6 +22,22 @@ def test_new_session_requires_local_teacher(remote_client):
     assert response.status_code == 403
 
 
+def test_new_session_rejects_requests_from_another_website(client):
+    response = client.post(
+        "/api/session", json={"title": "Biology"}, headers={"Origin": "http://evil.example"}
+    )
+
+    assert response.status_code == 403
+
+
+def test_new_session_accepts_requests_from_the_teacher_console(client):
+    response = client.post(
+        "/api/session", json={"title": "Biology"}, headers={"Origin": "http://testserver"}
+    )
+
+    assert response.status_code == 201
+
+
 def test_new_session_sets_title(client):
     response = client.post("/api/session", json={"title": "Biology"})
 
@@ -92,3 +108,7 @@ def test_translate_unavailable_without_model(client):
 
 def test_summary_refresh_is_accepted(client):
     assert client.post("/api/summary/refresh").status_code == 202
+
+
+def test_summary_refresh_requires_local_teacher(remote_client):
+    assert remote_client.post("/api/summary/refresh").status_code == 403

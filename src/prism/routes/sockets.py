@@ -8,7 +8,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
 
 from prism.asr.worker import AsrWorker
 from prism.classroom import Classroom, ClassroomBusy
-from prism.network import is_local
+from prism.network import is_teacher
 
 CONFUSED_COOLDOWN_S = 10.0
 LIVENESS_CHECK_S = 5.0
@@ -22,7 +22,8 @@ def classroom_of(socket: WebSocket) -> Classroom:
 
 @router.websocket("/ws/teacher")
 async def teacher_socket(socket: WebSocket) -> None:
-    if not is_local(socket.client.host if socket.client else None):
+    client_host = socket.client.host if socket.client else None
+    if not is_teacher(client_host, socket.headers.get("origin"), socket.headers.get("host")):
         await socket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
     await socket.accept()
