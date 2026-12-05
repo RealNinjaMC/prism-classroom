@@ -126,3 +126,38 @@ def test_forced_final_prefers_the_longest_pause():
 
     final = [e for e in events if e.kind == "final"]
     assert final[0].end == pytest.approx(1.0, abs=0.05)
+
+
+def test_one_large_chunk_is_split_at_every_pause():
+    streamer = StreamingTranscriber(ScriptedTranscriber(), EnergyVad(), emit_partials=False)
+    audio = np.concatenate([speech(2.0), silence(1.0), speech(2.0), silence(1.0), speech(2.0)])
+
+    events = streamer.feed(audio) + streamer.flush()
+
+    assert [(e.start, e.end) for e in events] == [
+        pytest.approx((0.0, 2.0), abs=0.05),
+        pytest.approx((3.0, 5.0), abs=0.05),
+        pytest.approx((6.0, 8.0), abs=0.05),
+    ]
+
+
+def test_one_large_chunk_of_unbroken_speech_is_cut_at_max_length():
+    streamer = StreamingTranscriber(
+        ScriptedTranscriber(), EnergyVad(), max_utterance_s=3.0, emit_partials=False
+    )
+
+    events = streamer.feed(speech(10.0)) + streamer.flush()
+
+    assert all(e.end - e.start <= 3.05 for e in events)
+    assert events[-1].end == pytest.approx(10.0, abs=0.05)
+
+
+def test_one_large_chunk_ends_with_a_single_partial_for_the_unfinished_sentence():
+    transcriber = ScriptedTranscriber()
+    streamer = StreamingTranscriber(transcriber, EnergyVad())
+
+    events = streamer.feed(np.concatenate([speech(2.0), silence(1.0), speech(1.5)]))
+
+    assert [e.kind for e in events] == ["final", "partial"]
+    assert events[1].start == pytest.approx(3.0, abs=0.05)
+    assert len(transcriber.calls) == 2

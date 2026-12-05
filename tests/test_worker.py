@@ -75,3 +75,17 @@ def test_worker_catches_up_on_audio_that_queued_while_it_was_busy():
 
     assert finished.wait(5)
     assert transcriber.calls <= 3
+
+
+def test_uploaded_recording_gets_one_caption_per_sentence():
+    events = []
+    finished = threading.Event()
+    streamer = StreamingTranscriber(ScriptedTranscriber(), EnergyVad(), emit_partials=False)
+    worker = AsrWorker(streamer, events.append, on_finished=finished.set)
+    sentence = np.concatenate([speech(3.0), silence(1.0)])
+
+    worker.push_array(np.tile(sentence, 6))
+    worker.finish()
+
+    assert finished.wait(5)
+    assert len(events) == 6

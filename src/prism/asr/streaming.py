@@ -63,32 +63,39 @@ class StreamingTranscriber:
         return events
 
     def _check(self) -> list[CaptionEvent]:
-        spans = self._vad.speech_spans(self._buffer)
-        if not spans:
-            keep = self._rate // 2
+        events: list[CaptionEvent] = []
+        while spans := self._vad.speech_spans(self._buffer):
+            closing = self._next_cut(spans)
+            if closing is None:
+                break
+            events += self._finalise(*closing)
+        else:
             if len(self._buffer) > 2 * self._rate:
-                self._drop(len(self._buffer) - keep)
-            return []
+                self._drop(len(self._buffer) - self._rate // 2)
+            return events
 
-        speech_end = spans[-1][1]
-        if len(self._buffer) - speech_end >= self._silence:
-            return self._finalise(min(len(self._buffer), speech_end + self._pad), spans)
-        if len(self._buffer) >= self._max:
-            if len(spans) > 1:
-                gap = max(range(len(spans) - 1), key=lambda i: spans[i + 1][0] - spans[i][1])
-                cut = min(spans[gap][1] + self._pad, spans[gap + 1][0])
-                return self._finalise(cut, spans[: gap + 1])
-            return self._finalise(len(self._buffer), spans)
-        if not self._emit_partials:
-            return []
+        if self._emit_partials:
+            begin = max(0, spans[0][0] - self._pad)
+            text = self._transcribe(self._buffer[begin:])
+            if text is not None:
+                start, end = self._seconds(spans[0][0]), self._seconds(spans[-1][1])
+                events.append(CaptionEvent("partial", text, start, end))
+        return events
 
-        begin = max(0, spans[0][0] - self._pad)
-        text = self._transcribe(self._buffer[begin:])
-        if text is None:
-            return []
-        return [
-            CaptionEvent("partial", text, self._seconds(spans[0][0]), self._seconds(speech_end))
-        ]
+    def _next_cut(self, spans: list[tuple[int, int]]) -> tuple[int, list[tuple[int, int]]] | None:
+        """Where the oldest finished utterance in the buffer ends, if there is one."""
+        for i in range(len(spans) - 1):
+            if spans[i + 1][0] - spans[i][1] >= self._silence:
+                return min(spans[i][1] + self._pad, spans[i + 1][0]), spans[: i + 1]
+        if len(self._buffer) - spans[-1][1] >= self._silence:
+            return min(len(self._buffer), spans[-1][1] + self._pad), spans
+        if len(self._buffer) < self._max:
+            return None
+        window = [span for span in spans if span[0] < self._max]
+        if len(window) > 1:
+            gap = max(range(len(window) - 1), key=lambda i: window[i + 1][0] - window[i][1])
+            return min(window[gap][1] + self._pad, window[gap + 1][0]), window[: gap + 1]
+        return self._max, window
 
     def _finalise(self, cut: int, spans: list[tuple[int, int]]) -> list[CaptionEvent]:
         begin = max(0, spans[0][0] - self._pad)
