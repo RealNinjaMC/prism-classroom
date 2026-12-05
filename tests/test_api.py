@@ -1,10 +1,11 @@
+import asyncio
 import dataclasses
 
 import numpy as np
 from fastapi.testclient import TestClient
 
 from prism.app import create_app
-from tests.conftest import LOCAL, wav_bytes
+from tests.conftest import LOCAL, REMOTE, wav_bytes
 from tests.fakes import silence, speech
 from tests.test_sockets import read_until
 
@@ -126,6 +127,62 @@ def test_summary_refresh_is_accepted(client):
 
 def test_summary_refresh_requires_local_teacher(remote_client):
     assert remote_client.post("/api/summary/refresh").status_code == 403
+
+
+def post_upload_without_body(app, client, headers):
+    """Call /api/upload directly and report how many body chunks the app pulled."""
+    pulled = []
+    sent = []
+
+    async def receive():
+        pulled.append(1)
+        return {"type": "http.request", "body": b"x" * 65536, "more_body": True}
+
+    async def send(message):
+        sent.append(message)
+
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "POST",
+        "scheme": "http",
+        "path": "/api/upload",
+        "raw_path": b"/api/upload",
+        "query_string": b"",
+        "root_path": "",
+        "headers": [(b"host", b"127.0.0.1:8765"), *headers],
+        "client": client,
+        "server": ("127.0.0.1", 8765),
+        "app": app,
+    }
+    asyncio.run(app(scope, receive, send))
+    return sent[0]["status"], len(pulled)
+
+
+MULTIPART = (b"content-type", b"multipart/form-data; boundary=x")
+
+
+def test_upload_from_another_device_is_refused_before_the_body_is_read(client, app):
+    headers = [MULTIPART, (b"content-length", b"10485760")]
+
+    assert post_upload_without_body(app, REMOTE, headers) == (403, 0)
+
+
+def test_upload_declaring_a_size_over_the_limit_is_refused_before_the_body_is_read(client, app):
+    headers = [MULTIPART, (b"content-length", str(600 * 1024 * 1024).encode())]
+
+    assert post_upload_without_body(app, LOCAL, headers) == (413, 0)
+
+
+def test_upload_without_a_declared_size_is_refused(client, app):
+    assert post_upload_without_body(app, LOCAL, [MULTIPART]) == (411, 0)
+
+
+def test_upload_without_a_file_field_is_rejected(client):
+    response = client.post("/api/upload", data={"title": "x"})
+
+    assert response.status_code == 400
 
 
 def test_export_filename_keeps_a_non_latin_title(client):

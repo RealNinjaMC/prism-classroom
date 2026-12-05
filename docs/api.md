@@ -52,7 +52,8 @@ field named `file`. Any format FFmpeg can read works, including MP3, M4A, WAV an
 | `202` | Accepted; captions arrive over `/ws/student` as they are made. |
 | `400` | The file has no readable audio. |
 | `409` | The microphone or another upload is already being captioned. |
-| `413` | Larger than `PRISM_MAX_UPLOAD_MB`. |
+| `411` | The request did not declare its size with `Content-Length`. |
+| `413` | Larger than `PRISM_MAX_UPLOAD_MB`. Checked before the file is read. |
 
 ### `POST /api/summary/refresh` (teacher only)
 

@@ -7,8 +7,9 @@ from typing import Any
 from urllib.parse import quote
 
 import segno
-from fastapi import APIRouter, HTTPException, Request, Response, UploadFile, status
+from fastapi import APIRouter, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
+from starlette.datastructures import UploadFile
 
 from prism import __version__
 from prism.classroom import Classroom, ClassroomBusy
@@ -17,6 +18,7 @@ from prism.network import is_teacher, lan_addresses
 from prism.translate import SUPPORTED
 
 READ_CHUNK = 1024 * 1024
+MULTIPART_OVERHEAD = 64 * 1024
 NOT_FILENAME_SAFE = re.compile(r"[^A-Za-z0-9]+")
 
 router = APIRouter(prefix="/api")
@@ -80,16 +82,23 @@ async def refresh_summary(request: Request) -> dict[str, str]:
 
 
 @router.post("/upload", status_code=status.HTTP_202_ACCEPTED)
-async def upload(file: UploadFile, request: Request) -> dict[str, Any]:
+async def upload(request: Request) -> dict[str, Any]:
     require_teacher(request)
     classroom = classroom_of(request)
     limit = classroom.settings.max_upload_mb * 1024 * 1024
+    _check_declared_size(request, limit)
     try:
         classroom.ensure_free()
-        with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / "upload"
-            await _save_limited(file, path, limit)
-            audio = await asyncio.to_thread(_decode, path)
+        async with request.form(max_files=1, max_fields=0) as form:
+            file = form.get("file")
+            if not isinstance(file, UploadFile):
+                raise HTTPException(
+                    status.HTTP_400_BAD_REQUEST, "Send the recording in a form field named file"
+                )
+            with tempfile.TemporaryDirectory() as folder:
+                path = Path(folder) / "upload"
+                await _save_limited(file, path, limit)
+                audio = await asyncio.to_thread(_decode, path)
         await classroom.start_upload(audio)
     except ClassroomBusy as busy:
         raise HTTPException(status.HTTP_409_CONFLICT, str(busy)) from busy
@@ -129,6 +138,16 @@ async def translate(body: TranslateRequest, request: Request) -> dict[str, str]:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Unsupported language {body.target}")
     translated = await asyncio.to_thread(translator.translate, [body.text], body.target)
     return {"text": translated[0]}
+
+
+def _check_declared_size(request: Request, limit: int) -> None:
+    declared = request.headers.get("content-length")
+    if declared is None or not declared.isdigit():
+        raise HTTPException(status.HTTP_411_LENGTH_REQUIRED, "The upload must declare its size")
+    if int(declared) > limit + MULTIPART_OVERHEAD:
+        raise HTTPException(
+            status.HTTP_413_CONTENT_TOO_LARGE, f"File is larger than {limit // (1024 * 1024)} MB"
+        )
 
 
 async def _save_limited(file: UploadFile, path: Path, limit: int) -> None:
