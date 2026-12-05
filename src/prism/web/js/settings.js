@@ -1,6 +1,7 @@
 const STORAGE_KEY = "prism.settings.v1";
 
 export const THEMES = ["light", "dark", "contrast", "cream"];
+export const LANGUAGES = ["en", "kan_Knda", "hin_Deva"];
 export const WIDTHS = { narrow: "34rem", medium: "46rem", full: "none" };
 
 export const DEFAULTS = Object.freeze({
@@ -42,7 +43,7 @@ export function normalise(raw) {
     autoRead: Boolean(s.autoRead),
     voiceURI: typeof s.voiceURI === "string" ? s.voiceURI : "",
     rate: clamp(s.rate, LIMITS.rate, DEFAULTS.rate),
-    language: typeof s.language === "string" ? s.language : DEFAULTS.language,
+    language: oneOf(s.language, LANGUAGES, DEFAULTS.language),
     level: oneOf(s.level, ["simple", "standard"], DEFAULTS.level),
   };
 }
