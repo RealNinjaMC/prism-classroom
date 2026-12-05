@@ -89,13 +89,14 @@ class StreamingTranscriber:
                 return min(spans[i][1] + self._pad, spans[i + 1][0]), spans[: i + 1]
         if len(self._buffer) - spans[-1][1] >= self._silence:
             return min(len(self._buffer), spans[-1][1] + self._pad), spans
-        if len(self._buffer) < self._max:
+        limit = spans[0][0] + self._max
+        if len(self._buffer) < limit:
             return None
-        window = [span for span in spans if span[0] < self._max]
+        window = [span for span in spans if span[0] < limit]
         if len(window) > 1:
             gap = max(range(len(window) - 1), key=lambda i: window[i + 1][0] - window[i][1])
             return min(window[gap][1] + self._pad, window[gap + 1][0]), window[: gap + 1]
-        return self._max, window
+        return limit, window
 
     def _finalise(self, cut: int, spans: list[tuple[int, int]]) -> list[CaptionEvent]:
         begin = max(0, spans[0][0] - self._pad)

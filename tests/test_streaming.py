@@ -161,3 +161,15 @@ def test_one_large_chunk_ends_with_a_single_partial_for_the_unfinished_sentence(
     assert [e.kind for e in events] == ["final", "partial"]
     assert events[1].start == pytest.approx(3.0, abs=0.05)
     assert len(transcriber.calls) == 2
+
+
+def test_long_silence_before_unbroken_speech_does_not_stall_captions():
+    streamer = StreamingTranscriber(
+        ScriptedTranscriber(), EnergyVad(), max_utterance_s=3.0, emit_partials=False
+    )
+
+    events = streamer.feed(np.concatenate([silence(5.0), speech(8.0)]))
+
+    assert [e.kind for e in events] == ["final", "final"]
+    assert events[0].start == pytest.approx(5.0, abs=0.05)
+    assert all(e.end - e.start <= 3.05 for e in events)
