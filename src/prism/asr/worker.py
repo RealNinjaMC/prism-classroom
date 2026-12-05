@@ -46,15 +46,19 @@ class AsrWorker:
         self._thread.join(timeout)
 
     def _run(self) -> None:
-        while True:
-            item = self._inbox.get()
-            if item is _FINISH:
-                self._safely(self._streamer.flush)
-                if self._on_finished is not None:
-                    self._on_finished()
-                return
-            assert isinstance(item, np.ndarray)
-            self._safely(lambda chunk=item: self._streamer.feed(chunk))
+        finishing = False
+        while not finishing:
+            pending = [self._inbox.get()]
+            while not self._inbox.empty():
+                pending.append(self._inbox.get_nowait())
+            finishing = pending[-1] is _FINISH
+            audio = [item for item in pending if isinstance(item, np.ndarray)]
+            if audio:
+                merged = np.concatenate(audio)
+                self._safely(lambda chunk=merged: self._streamer.feed(chunk))
+        self._safely(self._streamer.flush)
+        if self._on_finished is not None:
+            self._on_finished()
 
     def _safely(self, step: Callable[[], list[CaptionEvent]]) -> None:
         try:

@@ -49,3 +49,29 @@ def test_worker_survives_transcriber_error():
 
     assert finished.wait(5)
     assert [e.text for e in events] == ["second try"]
+
+
+def test_worker_catches_up_on_audio_that_queued_while_it_was_busy():
+    release = threading.Event()
+
+    class Slow:
+        def __init__(self):
+            self.calls = 0
+
+        def transcribe(self, audio, prompt):
+            self.calls += 1
+            release.wait(5)
+            return "hello class"
+
+    transcriber = Slow()
+    finished = threading.Event()
+    worker = AsrWorker(
+        StreamingTranscriber(transcriber, EnergyVad()), lambda event: None, finished.set
+    )
+
+    worker.push_array(speech(9.0))
+    worker.finish()
+    release.set()
+
+    assert finished.wait(5)
+    assert transcriber.calls <= 3
