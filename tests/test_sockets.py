@@ -90,3 +90,12 @@ def test_confused_is_rate_limited_per_student(client):
         read_until(student, "pong")
 
     assert client.get("/api/session").json()["confused"] == 1
+
+
+def test_student_socket_ignores_binary_frames(client):
+    with client.websocket_connect("/ws/student") as student:
+        read_until(student, "history")
+        student.send_bytes(b"\x00\x01")
+        student.send_json({"type": "ping"})
+
+        assert read_until(student, "pong") == {"type": "pong"}

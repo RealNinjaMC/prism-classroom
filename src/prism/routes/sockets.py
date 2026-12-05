@@ -98,7 +98,10 @@ async def _forward(
 async def _listen(socket: WebSocket, classroom: Classroom) -> None:
     last_confused = -CONFUSED_COOLDOWN_S
     while True:
-        command = _parse(await socket.receive_text())
+        message = await socket.receive()
+        if message["type"] == "websocket.disconnect":
+            raise WebSocketDisconnect(message.get("code", status.WS_1000_NORMAL_CLOSURE))
+        command = _parse(message.get("text"))
         if command == "ping":
             await socket.send_json({"type": "pong"})
         elif command == "confused":
