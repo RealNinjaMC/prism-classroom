@@ -213,6 +213,11 @@ function markFresh(tabId) {
   if (tab.getAttribute("aria-selected") !== "true") tab.querySelector(".fresh").hidden = false;
 }
 
+const SUMMARY_SOURCE = {
+  llm: "Written by AI from the captions. It can leave things out, so check anything important with your teacher.",
+  basic: "Basic summary: the most important sentences, picked out of the lecture.",
+};
+
 function renderSummary() {
   const summary = state.summary;
   const hasSummary = Boolean(summary && (summary.key_points.length || summary.simple || summary.standard));
@@ -222,7 +227,7 @@ function renderSummary() {
   ui.glossaryEmpty.hidden = terms.length > 0;
   ui.glossary.replaceChildren(...terms.map(glossaryEntry));
   if (!hasSummary) return;
-  ui.summaryBadge.hidden = summary.mode !== "basic";
+  ui.summaryBadge.textContent = SUMMARY_SOURCE[summary.mode] ?? SUMMARY_SOURCE.basic;
   const explanation = summary[state.settings.level] || summary.simple || summary.standard;
   const lang = language();
   show(ui.summaryText, explanation, lang);
