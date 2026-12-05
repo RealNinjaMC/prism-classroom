@@ -177,6 +177,8 @@ function renderWaiting() {
 }
 
 function addCaption(caption) {
+  const last = state.captions.at(-1);
+  if (last && caption.id <= last.id) return;
   const follow = nearBottom();
   state.captions.push(caption);
   const item = captionItem(caption);
