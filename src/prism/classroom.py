@@ -70,9 +70,12 @@ class Classroom:
             task.cancel()
         await asyncio.gather(*self._tasks, return_exceptions=True)
 
-    def _claim(self, source: AudioSource) -> None:
+    def ensure_free(self) -> None:
         if self.source is not None:
             raise ClassroomBusy(f"Already transcribing from the {self.source}")
+
+    def _claim(self, source: AudioSource) -> None:
+        self.ensure_free()
         self.source = source
         self._idle.clear()
 

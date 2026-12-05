@@ -81,11 +81,12 @@ async def upload(file: UploadFile, request: Request) -> dict[str, Any]:
     require_teacher(request)
     classroom = classroom_of(request)
     limit = classroom.settings.max_upload_mb * 1024 * 1024
-    with tempfile.TemporaryDirectory() as folder:
-        path = Path(folder) / "upload"
-        await _save_limited(file, path, limit)
-        audio = await asyncio.to_thread(_decode, path)
     try:
+        classroom.ensure_free()
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "upload"
+            await _save_limited(file, path, limit)
+            audio = await asyncio.to_thread(_decode, path)
         await classroom.start_upload(audio)
     except ClassroomBusy as busy:
         raise HTTPException(status.HTTP_409_CONFLICT, str(busy)) from busy

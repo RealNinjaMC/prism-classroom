@@ -65,6 +65,20 @@ def test_upload_rejects_non_audio(client):
     assert response.json()["detail"] == "Could not read audio file"
 
 
+def test_upload_is_refused_before_decoding_while_captions_are_running(client):
+    with client.websocket_connect("/ws/teacher") as teacher:
+        teacher.send_json({"type": "start"})
+        assert teacher.receive_json() == {"type": "state", "recording": True}
+
+        response = client.post(
+            "/api/upload", files={"file": ("notes.txt", b"not audio at all", "text/plain")}
+        )
+        teacher.send_json({"type": "stop"})
+        teacher.receive_json()
+
+    assert response.status_code == 409
+
+
 def test_upload_rejects_oversize(settings, engines):
     app = create_app(dataclasses.replace(settings, max_upload_mb=0), engines)
     with TestClient(app, client=LOCAL) as client:
