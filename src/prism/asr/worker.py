@@ -10,6 +10,7 @@ from prism.asr.streaming import CaptionEvent, StreamingTranscriber
 log = logging.getLogger(__name__)
 
 CHUNK_SAMPLES = 16_000
+MAX_FEED_SAMPLES = 5 * CHUNK_SAMPLES
 _FINISH = object()
 
 
@@ -63,9 +64,10 @@ class AsrWorker:
                 return
             finishing = pending[-1] is _FINISH
             audio = [item for item in pending if isinstance(item, np.ndarray)]
-            if audio:
-                merged = np.concatenate(audio)
-                self._safely(lambda chunk=merged: self._streamer.feed(chunk))
+            for piece in _batches(audio):
+                if self._cancelled.is_set():
+                    return
+                self._safely(lambda chunk=piece: self._streamer.feed(chunk))
         if self._cancelled.is_set():
             return
         self._safely(self._streamer.flush)
@@ -82,3 +84,18 @@ class AsrWorker:
             if self._cancelled.is_set():
                 return
             self._on_event(event)
+
+
+def _batches(chunks: list[np.ndarray]) -> list[np.ndarray]:
+    batches: list[np.ndarray] = []
+    current: list[np.ndarray] = []
+    size = 0
+    for chunk in chunks:
+        if current and size + len(chunk) > MAX_FEED_SAMPLES:
+            batches.append(np.concatenate(current))
+            current, size = [], 0
+        current.append(chunk)
+        size += len(chunk)
+    if current:
+        batches.append(np.concatenate(current))
+    return batches

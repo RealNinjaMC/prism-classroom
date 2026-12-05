@@ -1,4 +1,5 @@
 import threading
+import time
 
 import numpy as np
 
@@ -91,10 +92,7 @@ def test_uploaded_recording_gets_one_caption_per_sentence():
     assert len(events) == 6
 
 
-def test_cancelled_worker_stops_without_reporting(tmp_path):
-    import threading
-    import time
-
+def test_cancelled_worker_stops_without_reporting():
     started = threading.Event()
 
     class SlowTranscriber(ScriptedTranscriber):
@@ -119,3 +117,27 @@ def test_cancelled_worker_stops_without_reporting(tmp_path):
     assert not worker.is_alive()
     assert finished == []
     assert len(events) <= 1
+
+
+def test_long_upload_is_checked_for_speech_in_bounded_pieces():
+    class CountingVad(EnergyVad):
+        def __init__(self):
+            self.samples = 0
+
+        def speech_spans(self, audio):
+            self.samples += len(audio)
+            return super().speech_spans(audio)
+
+    vad = CountingVad()
+    finished = threading.Event()
+    events = []
+    streamer = StreamingTranscriber(ScriptedTranscriber(), vad, emit_partials=False)
+    worker = AsrWorker(streamer, events.append, on_finished=finished.set)
+    recording = np.tile(np.concatenate([speech(3.0), silence(1.0)]), 75)
+
+    worker.push_array(recording)
+    worker.finish()
+
+    assert finished.wait(30)
+    assert len(events) == 75
+    assert vad.samples < 5 * len(recording)
