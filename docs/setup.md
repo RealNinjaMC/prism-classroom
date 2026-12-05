@@ -5,9 +5,9 @@ laptop connected to the same network.
 
 ## What you need
 
-- A laptop with 8 GB of memory or more and about 4 GB of free disk space. Summaries need
-  another 2 GB of memory while they are generated; on a 4 GB laptop, run with
-  `--no-summary`.
+- A laptop with 8 GB of memory or more and about 4 GB of free disk space, 2.5 GB of it
+  for the models. Summaries need another 2 GB of memory while they are generated; on a
+  4 GB laptop, run with `--no-summary`.
 - Python 3.12 and [uv](https://docs.astral.sh/uv/getting-started/installation/).
 - Optional: [Ollama](https://ollama.com/download) for full summaries.
 - A microphone. A clip-on or USB microphone near the teacher gives far better captions than

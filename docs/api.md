@@ -5,7 +5,9 @@ is served from the same port (`8000` by default). FastAPI also serves interactiv
 documentation at `/docs`.
 
 "Teacher only" means the request must come from the laptop running Prism (`127.0.0.1`
-or `::1`); anyone else gets `403`.
+or `::1`), and, if it carries an `Origin` header, that header must name Prism itself.
+Anything else gets `403` (or, on the teacher WebSocket, close code `1008`). The `Origin`
+check stops a web page open in the teacher's browser from controlling the class.
 
 ## REST
 
@@ -52,7 +54,7 @@ field named `file`. Any format FFmpeg can read works, including MP3, M4A, WAV an
 | `409` | The microphone or another upload is already being captioned. |
 | `413` | Larger than `PRISM_MAX_UPLOAD_MB`. |
 
-### `POST /api/summary/refresh`
+### `POST /api/summary/refresh` (teacher only)
 
 Asks for a summary update now instead of waiting for the next 250 words. Returns `202`;
 the summary arrives over `/ws/student`. `503` if summaries are turned off.

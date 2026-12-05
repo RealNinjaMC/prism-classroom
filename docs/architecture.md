@@ -57,8 +57,8 @@ flowchart TB
    a second it runs Silero VAD over the buffer and decides:
    - a pause of 0.6 s or more after speech closes an utterance, which Whisper transcribes
      as a **final** caption;
-   - an utterance longer than 15 s is cut at its longest pause, never in the middle of a
-     word;
+   - an utterance longer than 15 s is cut at its longest pause; speech with no pause at
+     all is cut at exactly 15 s, which can split a word between two captions;
    - otherwise the unfinished utterance is transcribed as a **partial** caption.
 
    One call closes every finished utterance in the buffer, so an uploaded recording or a
