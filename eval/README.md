@@ -47,8 +47,8 @@ spoken, and processing time pushes the clock forward, exactly as in `AsrWorker`.
 
 | Model | Caption lag, median | Caption lag, p90 | Sentence end to final caption, median | WER |
 | --- | ---: | ---: | ---: | ---: |
-| `base.en` | 0.5 s | 4.6 s | 8.7 s | 2.1% |
-| `small.en` | 1.6 s | 6.8 s | 9.4 s | 1.8% |
+| `base.en` | 0.4 s | 1.6 s | 7.0 s | 2.1% |
+| `small.en` | 1.4 s | 6.5 s | 9.2 s | 1.7% |
 
 Each figure is the median over the three lectures; WER is their mean.
 
