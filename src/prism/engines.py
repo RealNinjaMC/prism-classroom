@@ -6,9 +6,11 @@ from prism.config import Settings
 from prism.summary.extractive import TextRankSummarizer
 from prism.summary.llm import OllamaSummarizer
 from prism.summary.service import SummaryService
-from prism.translate import Translator
+from prism.translate import NllbTranslator, Translator
 
 log = logging.getLogger(__name__)
+
+NLLB_FOLDER = "nllb-600m-int8"
 
 
 @dataclass(frozen=True)
@@ -34,4 +36,15 @@ def build_engines(settings: Settings, summaries_enabled: bool = True) -> Engines
             )
             llm = None
         summaries = SummaryService(llm, TextRankSummarizer())
-    return Engines(transcriber, SileroDetector(), summaries, translator=None)
+    return Engines(transcriber, SileroDetector(), summaries, load_translator(settings))
+
+
+def load_translator(settings: Settings) -> Translator | None:
+    model_dir = settings.nllb_dir or settings.data_dir / "models" / NLLB_FOLDER
+    if settings.nllb_dir is None and not model_dir.is_dir():
+        return None
+    try:
+        return NllbTranslator.load(model_dir)
+    except (ImportError, OSError, RuntimeError) as error:
+        log.warning("Translation is off: could not load NLLB from %s (%s)", model_dir, error)
+        return None

@@ -10,6 +10,7 @@ from prism.app import create_app
 from prism.config import load_settings
 from prism.engines import build_engines
 from prism.network import lan_addresses
+from prism.translate import SUPPORTED
 
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
@@ -42,12 +43,14 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Loading speech model '{settings.asr_model}'...", flush=True)
     engines = build_engines(settings, summaries_enabled=not args.no_summary)
     summary_mode = engines.summaries.mode if engines.summaries else "off"
+    translation = ", ".join(SUPPORTED.values()) if engines.translator else "off"
 
     print(
         f"\n  Prism {__version__} is ready\n"
         f"  Teacher console:  http://localhost:{settings.port}\n"
         + "".join(f"  Students join:    http://{ip}:{settings.port}/s\n" for ip in lan_addresses())
-        + f"  Summaries:        {summary_mode}\n",
+        + f"  Summaries:        {summary_mode}\n"
+        + f"  Translation:      {translation}\n",
         flush=True,
     )
     uvicorn.run(

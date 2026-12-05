@@ -19,6 +19,7 @@ def main() -> int:
 
     print(f"Downloading Whisper model '{args.asr_model}'...")
     print(f"  saved to {download_model(args.asr_model)}")
+    print("Kannada and Hindi translation is optional: run scripts/convert_nllb.sh to add it.")
 
     if shutil.which("ollama") is None:
         print("Ollama is not installed; summaries will use the basic fallback.")
