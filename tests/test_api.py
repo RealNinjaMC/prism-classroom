@@ -1,0 +1,94 @@
+import dataclasses
+
+import numpy as np
+from fastapi.testclient import TestClient
+
+from prism.app import create_app
+from tests.conftest import LOCAL, wav_bytes
+from tests.fakes import silence, speech
+from tests.test_sockets import read_until
+
+
+def test_session_status_starts_idle(client):
+    body = client.get("/api/session").json()
+
+    assert body["live"] is False
+    assert body["students"] == 0
+
+
+def test_new_session_requires_local_teacher(remote_client):
+    response = remote_client.post("/api/session", json={"title": "Biology"})
+
+    assert response.status_code == 403
+
+
+def test_new_session_sets_title(client):
+    response = client.post("/api/session", json={"title": "Biology"})
+
+    assert response.status_code == 201
+    assert client.get("/api/session").json()["title"] == "Biology"
+
+
+def test_new_session_moves_students_and_sends_history(client):
+    with client.websocket_connect("/ws/student") as student:
+        read_until(student, "history")
+
+        client.post("/api/session", json={"title": "Physics"})
+
+        history = read_until(student, "history")
+        assert history["status"]["title"] == "Physics"
+        assert history["status"]["students"] == 1
+
+
+def test_upload_rejects_non_audio(client):
+    response = client.post(
+        "/api/upload", files={"file": ("notes.txt", b"not audio at all", "text/plain")}
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Could not read audio file"
+
+
+def test_upload_rejects_oversize(settings, engines):
+    app = create_app(dataclasses.replace(settings, max_upload_mb=0), engines)
+    with TestClient(app, client=LOCAL) as client:
+        response = client.post(
+            "/api/upload", files={"file": ("lecture.wav", wav_bytes(speech(1.0)), "audio/wav")}
+        )
+
+    assert response.status_code == 413
+
+
+def test_upload_produces_captions_and_export(client):
+    audio = np.concatenate([speech(1.0), silence(1.0)])
+    with client.websocket_connect("/ws/student") as student:
+        read_until(student, "history")
+        response = client.post(
+            "/api/upload", files={"file": ("lecture.wav", wav_bytes(audio), "audio/wav")}
+        )
+        assert response.status_code == 202
+        caption = read_until(student, "caption")
+        read_until(student, "summary")
+
+    assert caption["text"] == "hello class"
+    export = client.get("/api/export.md")
+    assert export.status_code == 200
+    assert "hello class" in export.text
+    assert "[00:0" in export.text
+
+
+def test_join_returns_student_url_and_qr(client):
+    body = client.get("/api/join").json()
+
+    assert body["url"].endswith(":8000/s")
+    assert body["qr_svg"].startswith("<svg")
+
+
+def test_translate_unavailable_without_model(client):
+    response = client.post("/api/translate", json={"text": "Hello", "target": "hin_Deva"})
+
+    assert response.status_code == 503
+
+
+def test_summary_refresh_is_accepted(client):
+    assert client.post("/api/summary/refresh").status_code == 202

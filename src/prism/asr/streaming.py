@@ -32,6 +32,8 @@ class StreamingTranscriber:
         partial_every_s: float = 1.0,
         silence_s: float = 0.6,
         max_utterance_s: float = 15.0,
+        emit_partials: bool = True,
+        start_s: float = 0.0,
     ) -> None:
         self._transcriber = transcriber
         self._vad = vad
@@ -41,7 +43,8 @@ class StreamingTranscriber:
         self._max = int(max_utterance_s * sample_rate)
         self._pad = int(0.2 * sample_rate)
         self._buffer = np.zeros(0, dtype=np.float32)
-        self._offset = 0
+        self._emit_partials = emit_partials
+        self._offset = int(start_s * sample_rate)
         self._unchecked = 0
         self._prompt: str | None = None
 
@@ -72,6 +75,8 @@ class StreamingTranscriber:
             return self._finalise(min(len(self._buffer), speech_end + self._pad), spans)
         if len(self._buffer) >= self._max:
             return self._finalise(len(self._buffer), spans)
+        if not self._emit_partials:
+            return []
 
         begin = max(0, spans[0][0] - self._pad)
         text = self._transcribe(self._buffer[begin:])

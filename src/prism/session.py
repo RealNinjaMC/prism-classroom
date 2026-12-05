@@ -38,6 +38,14 @@ class ClassSession:
     def unsubscribe(self, queue: asyncio.Queue[dict[str, Any]]) -> None:
         self._subscribers.discard(queue)
 
+    def is_subscribed(self, queue: asyncio.Queue[dict[str, Any]]) -> bool:
+        return queue in self._subscribers
+
+    async def take_over(self, previous: "ClassSession") -> None:
+        self._subscribers |= previous._subscribers
+        previous._subscribers.clear()
+        await self._broadcast(self.snapshot())
+
     async def handle_event(self, event: CaptionEvent) -> None:
         if event.kind == "partial":
             await self._broadcast({"type": "partial", "text": event.text})
@@ -56,11 +64,11 @@ class ClassSession:
 
     async def set_live(self, live: bool) -> None:
         self.live = live
-        await self._broadcast_status()
+        await self.broadcast_status()
 
     async def mark_confused(self) -> None:
         self._confused += 1
-        await self._broadcast_status()
+        await self.broadcast_status()
 
     def status(self) -> dict[str, Any]:
         return {
@@ -85,7 +93,7 @@ class ClassSession:
     def transcript_text(self) -> str:
         return " ".join(s.text for s in self.store.segments(self.id))
 
-    async def _broadcast_status(self) -> None:
+    async def broadcast_status(self) -> None:
         await self._broadcast({"type": "status", **self.status()})
 
     async def _broadcast(self, message: dict[str, Any]) -> None:

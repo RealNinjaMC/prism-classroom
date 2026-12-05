@@ -86,3 +86,22 @@ def test_flush_with_no_speech_returns_nothing():
     run(streamer, silence(0.5))
 
     assert streamer.flush() == []
+
+
+def test_offline_mode_skips_partials():
+    transcriber = ScriptedTranscriber()
+    streamer = StreamingTranscriber(transcriber, EnergyVad(), emit_partials=False)
+
+    events = run(streamer, np.concatenate([speech(3.0), silence(1.0)]))
+
+    assert [e.kind for e in events] == ["final"]
+    assert len(transcriber.calls) == 1
+
+
+def test_timestamps_continue_from_start_offset():
+    streamer = StreamingTranscriber(ScriptedTranscriber(), EnergyVad(), start_s=30.0)
+
+    events = run(streamer, np.concatenate([speech(1.0), silence(1.0)]))
+
+    final = [e for e in events if e.kind == "final"]
+    assert final[0].start == pytest.approx(30.0, abs=0.05)

@@ -100,3 +100,18 @@ async def test_set_live_broadcasts_status(session):
     queue = await session.subscribe()
     await session.set_live(True)
     assert queue.get_nowait() == session.status() | {"type": "status"}
+
+
+async def test_new_session_takes_over_students_with_fresh_history(session):
+    queue = await session.subscribe()
+    await session.handle_event(CaptionEvent("final", "Old lecture.", 0.0, 1.0))
+    queue.get_nowait()
+    successor = ClassSession(session.store, "Physics")
+
+    await successor.take_over(session)
+
+    history = queue.get_nowait()
+    assert history["type"] == "history"
+    assert history["segments"] == []
+    assert successor.is_subscribed(queue)
+    assert not session.is_subscribed(queue)
