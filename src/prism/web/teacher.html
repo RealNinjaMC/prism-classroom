@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prism teacher console</title>
+  <link rel="icon" href="/static/img/prism.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/teacher.css">
+  <script type="module" src="/static/js/teacher.js"></script>
+</head>
+<body id="teacher-console" class="teacher">
+  <header class="board">
+    <p class="brand">
+      <svg class="prism-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <path class="prism-glass" d="M10 4 19 26H1Z" />
+        <path class="band band-1" d="M13.7 13 31 7" />
+        <path class="band band-2" d="M14.4 14.6 31 11.5" />
+        <path class="band band-3" d="M15 16.2 31 16" />
+        <path class="band band-4" d="M15.7 17.8 31 20.5" />
+        <path class="band band-5" d="M16.3 19.4 31 25" />
+        <path class="band band-6" d="M16.9 21 31 29.5" />
+      </svg>
+      Prism
+    </p>
+
+    <form id="lecture-form" class="lecture-form">
+      <label for="lecture-title" class="visually-hidden">Title for a new lecture</label>
+      <input id="lecture-title" name="title" maxlength="120" autocomplete="off"
+             placeholder="Title for a new lecture">
+      <button type="submit" class="button button-on-board">New lecture</button>
+    </form>
+
+    <div class="record">
+      <p class="record-state" data-state="idle">
+        <span class="record-dot" aria-hidden="true"></span>
+        <span id="record-label">Not recording</span>
+        <time id="record-clock" hidden>00:00</time>
+      </p>
+      <button id="record-button" type="button" class="button button-record">Start captions</button>
+    </div>
+  </header>
+
+  <p id="connection" class="connection" role="status" hidden></p>
+
+  <main class="console">
+    <section class="transcript" aria-labelledby="lecture-heading">
+      <div class="transcript-head">
+        <h1 id="lecture-heading">Untitled lecture</h1>
+        <p id="transcript-count" class="quiet">No captions yet</p>
+      </div>
+      <div id="transcript-scroll" class="transcript-scroll" tabindex="0"
+           aria-label="Live transcript">
+        <p id="transcript-empty" class="empty">
+          Press <strong>Start captions</strong> and start teaching, or caption a recording
+          from the panel. Every caption appears here and on each student's screen.
+        </p>
+        <ol id="transcript" class="transcript-lines"></ol>
+        <p id="partial" class="partial" aria-hidden="true"></p>
+      </div>
+      <button id="jump-live" type="button" class="button jump-live" hidden>Jump to latest</button>
+    </section>
+
+    <aside class="panel" aria-label="Classroom controls">
+      <section class="join" aria-labelledby="join-heading">
+        <h2 id="join-heading">Students join here</h2>
+        <div id="join-qr" class="join-qr" role="img" aria-label="QR code for the student page"></div>
+        <p class="join-url"><a id="join-url" href="/s">Loading address</a></p>
+        <button id="copy-link" type="button" class="button">Copy link</button>
+        <p class="quiet">Phones and laptops must be on the same Wi-Fi as this computer.</p>
+      </section>
+
+      <section aria-labelledby="room-heading">
+        <h2 id="room-heading">In the room</h2>
+        <dl class="room">
+          <div>
+            <dt>Students connected</dt>
+            <dd id="students-count">0</dd>
+          </div>
+          <div>
+            <dt>Didn't catch that</dt>
+            <dd id="confused-count">0</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section aria-labelledby="mic-heading">
+        <h2 id="mic-heading">Microphone</h2>
+        <label for="mic-select" class="field-label">Input</label>
+        <select id="mic-select">
+          <option value="">Default microphone</option>
+        </select>
+        <div id="meter" class="meter" role="meter" aria-label="Microphone level"
+             aria-valuemin="0" aria-valuemax="6" aria-valuenow="0">
+          <span></span><span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <p id="mic-message" class="message" role="alert"></p>
+      </section>
+
+      <section aria-labelledby="upload-heading">
+        <h2 id="upload-heading">Caption a recording</h2>
+        <form id="upload-form" class="upload-form">
+          <label for="upload-file" class="field-label">Audio or video file</label>
+          <input id="upload-file" name="file" type="file" accept="audio/*,video/*" required>
+          <button type="submit" class="button">Caption recording</button>
+          <progress id="upload-progress" max="100" value="0" hidden></progress>
+          <p id="upload-message" class="message" role="status"></p>
+        </form>
+      </section>
+
+      <section aria-labelledby="summary-heading">
+        <h2 id="summary-heading">Summary for students</h2>
+        <p id="summary-mode" class="quiet">Builds up as the lecture goes on.</p>
+        <ul id="summary-points" class="summary-points"></ul>
+        <div class="actions">
+          <button id="refresh-summary" type="button" class="button">Update summary</button>
+          <a class="button" href="/api/export.md" download>Download notes</a>
+        </div>
+        <p id="summary-message" class="message" role="status"></p>
+      </section>
+
+      <section aria-labelledby="engine-heading">
+        <h2 id="engine-heading">Running on this computer</h2>
+        <dl id="engines" class="engines">
+          <div><dt>Captions</dt><dd id="engine-asr">Checking</dd></div>
+          <div><dt>Summaries</dt><dd id="engine-summary">Checking</dd></div>
+          <div><dt>Translation</dt><dd id="engine-translation">Checking</dd></div>
+        </dl>
+      </section>
+    </aside>
+  </main>
+</body>
+</html>
