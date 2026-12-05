@@ -73,7 +73,7 @@ async def test_snapshot_contains_history_in_order(session):
     assert snapshot["summary"] is None
 
 
-async def test_words_since_summary_resets_after_summary(session):
+async def test_words_since_summary_drops_the_words_it_covered(session):
     await session.handle_event(CaptionEvent("final", "Five words are in here.", 0.0, 1.0))
     assert session.words_since_summary == 5
 
@@ -83,7 +83,7 @@ async def test_words_since_summary_resets_after_summary(session):
         standard="Atoms form bonds.",
         terms=[Term(term="bond", meaning="a link between atoms")],
     )
-    await session.set_summary(summary, "llm")
+    await session.set_summary(summary, "llm", covered_words=5)
 
     assert session.words_since_summary == 0
     assert session.snapshot()["summary"]["mode"] == "llm"

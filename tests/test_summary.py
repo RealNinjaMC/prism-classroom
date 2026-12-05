@@ -155,6 +155,31 @@ async def test_concurrent_refreshes_make_one_llm_call(session):
     assert len(client.calls) == 1
 
 
+async def test_refresh_requested_during_a_run_covers_the_new_text(session):
+    client = FakeOllama(json.dumps(VALID), delay=0.2)
+    service = SummaryService(summarizer(client), TextRankSummarizer())
+
+    first = asyncio.create_task(service.refresh(session))
+    await asyncio.sleep(0.05)
+    await session.handle_event(CaptionEvent("final", "Leaves are green.", 30.0, 32.0))
+    await asyncio.gather(first, service.refresh(session))
+
+    assert len(client.calls) == 2
+    assert "Leaves are green." in client.calls[1]["messages"][-1]["content"]
+
+
+async def test_words_spoken_during_a_run_still_count_towards_the_next(session):
+    client = FakeOllama(json.dumps(VALID), delay=0.2)
+    service = SummaryService(summarizer(client), TextRankSummarizer())
+
+    running = asyncio.create_task(service.refresh(session))
+    await asyncio.sleep(0.05)
+    await session.handle_event(CaptionEvent("final", "Leaves are green.", 30.0, 32.0))
+    await running
+
+    assert session.words_since_summary == 3
+
+
 async def test_refresh_without_new_text_does_nothing(tmp_path):
     empty = ClassSession(Store(tmp_path / "prism.db"), "Empty")
     client = FakeOllama(json.dumps(VALID))

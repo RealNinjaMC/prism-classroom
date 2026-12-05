@@ -56,9 +56,11 @@ class ClassSession:
         self.words_since_summary += len(event.text.split())
         await self._broadcast(segment_message(segment))
 
-    async def set_summary(self, summary: LectureSummary, mode: SummaryMode) -> None:
+    async def set_summary(
+        self, summary: LectureSummary, mode: SummaryMode, covered_words: int
+    ) -> None:
         self._summary = {"mode": mode, **summary.model_dump()}
-        self.words_since_summary = 0
+        self.words_since_summary = max(0, self.words_since_summary - covered_words)
         await asyncio.to_thread(self.store.save_summary, self.id, json.dumps(self._summary))
         await self._broadcast({"type": "summary", **self._summary})
 
