@@ -1,8 +1,10 @@
 import asyncio
+import re
 import tempfile
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import segno
 from fastapi import APIRouter, HTTPException, Request, Response, UploadFile, status
@@ -15,6 +17,7 @@ from prism.network import is_teacher, lan_addresses
 from prism.translate import SUPPORTED
 
 READ_CHUNK = 1024 * 1024
+NOT_FILENAME_SAFE = re.compile(r"[^A-Za-z0-9]+")
 
 router = APIRouter(prefix="/api")
 
@@ -99,11 +102,14 @@ def export_notes(request: Request) -> Response:
     body = notes_markdown(
         session.title, session.store.segments(session.id), session.summary, datetime.now()
     )
-    filename = "".join(c if c.isalnum() else "-" for c in session.title).strip("-") or "lecture"
+    fallback = NOT_FILENAME_SAFE.sub("-", session.title).strip("-") or "lecture"
+    disposition = f'attachment; filename="{fallback}.md"'
+    if session.title.strip() and not session.title.isascii():
+        disposition += f"; filename*=UTF-8''{quote(session.title.strip())}.md"
     return Response(
         body,
         media_type="text/markdown; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="{filename}.md"'},
+        headers={"Content-Disposition": disposition},
     )
 
 

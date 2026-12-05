@@ -126,3 +126,22 @@ def test_summary_refresh_is_accepted(client):
 
 def test_summary_refresh_requires_local_teacher(remote_client):
     assert remote_client.post("/api/summary/refresh").status_code == 403
+
+
+def test_export_filename_keeps_a_non_latin_title(client):
+    client.post("/api/session", json={"title": "गणित: भिन्न"})
+
+    response = client.get("/api/export.md")
+
+    assert response.status_code == 200
+    disposition = response.headers["content-disposition"]
+    assert 'filename="lecture.md"' in disposition
+    assert "filename*=UTF-8''%E0%A4%97%E0%A4%A3%E0%A4%BF%E0%A4%A4" in disposition
+
+
+def test_export_filename_is_ascii_safe_for_a_plain_title(client):
+    client.post("/api/session", json={"title": "Class 7: Light & Shadow"})
+
+    disposition = client.get("/api/export.md").headers["content-disposition"]
+
+    assert 'filename="Class-7-Light-Shadow.md"' in disposition
