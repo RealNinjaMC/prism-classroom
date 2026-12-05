@@ -105,3 +105,24 @@ def test_timestamps_continue_from_start_offset():
 
     final = [e for e in events if e.kind == "final"]
     assert final[0].start == pytest.approx(30.0, abs=0.05)
+
+
+def test_forced_final_cuts_at_last_short_pause():
+    streamer = StreamingTranscriber(ScriptedTranscriber(), EnergyVad(), max_utterance_s=3.0)
+    audio = np.concatenate([speech(2.0), silence(0.3), speech(1.5)])
+
+    events = run(streamer, audio)
+
+    final = [e for e in events if e.kind == "final"]
+    assert len(final) == 1
+    assert final[0].end == pytest.approx(2.0, abs=0.05)
+
+
+def test_forced_final_prefers_the_longest_pause():
+    streamer = StreamingTranscriber(ScriptedTranscriber(), EnergyVad(), max_utterance_s=4.0)
+    audio = np.concatenate([speech(1.0), silence(0.4), speech(1.0), silence(0.2), speech(1.5)])
+
+    events = run(streamer, audio)
+
+    final = [e for e in events if e.kind == "final"]
+    assert final[0].end == pytest.approx(1.0, abs=0.05)

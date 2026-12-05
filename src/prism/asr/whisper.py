@@ -9,7 +9,12 @@ SAMPLE_RATE = 16_000
 
 class WhisperTranscriber:
     def __init__(self, model: str, compute_type: str = "int8") -> None:
-        self._model = WhisperModel(model, device="cpu", compute_type=compute_type)
+        try:
+            self._model = WhisperModel(
+                model, device="cpu", compute_type=compute_type, local_files_only=True
+            )
+        except FileNotFoundError:
+            self._model = WhisperModel(model, device="cpu", compute_type=compute_type)
         self._language = "en" if model.endswith(".en") else None
 
     def transcribe(self, audio: np.ndarray, prompt: str | None) -> str:
@@ -27,7 +32,7 @@ class WhisperTranscriber:
 class SileroDetector:
     def __init__(self, threshold: float = 0.5) -> None:
         self._options = VadOptions(
-            threshold=threshold, min_silence_duration_ms=300, speech_pad_ms=100
+            threshold=threshold, min_silence_duration_ms=150, speech_pad_ms=100
         )
 
     def speech_spans(self, audio: np.ndarray) -> list[tuple[int, int]]:

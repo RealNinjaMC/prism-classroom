@@ -74,6 +74,10 @@ class StreamingTranscriber:
         if len(self._buffer) - speech_end >= self._silence:
             return self._finalise(min(len(self._buffer), speech_end + self._pad), spans)
         if len(self._buffer) >= self._max:
+            if len(spans) > 1:
+                gap = max(range(len(spans) - 1), key=lambda i: spans[i + 1][0] - spans[i][1])
+                cut = min(spans[gap][1] + self._pad, spans[gap + 1][0])
+                return self._finalise(cut, spans[: gap + 1])
             return self._finalise(len(self._buffer), spans)
         if not self._emit_partials:
             return []
