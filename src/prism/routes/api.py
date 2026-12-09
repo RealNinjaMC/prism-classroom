@@ -126,7 +126,7 @@ def export_notes(request: Request) -> Response:
 def join(request: Request) -> dict[str, str]:
     port = classroom_of(request).settings.port
     url = f"http://{lan_addresses()[0]}:{port}/s"
-    return {"url": url, "qr_svg": segno.make(url, error="m").svg_inline(scale=6, border=2)}
+    return {"url": url, "qr_svg": segno.make(url, error="m").svg_inline(scale=6, omitsize=True)}
 
 
 @router.post("/translate")

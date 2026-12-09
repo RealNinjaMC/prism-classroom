@@ -115,6 +115,14 @@ def test_join_returns_student_url_and_qr(client):
     assert body["qr_svg"].startswith("<svg")
 
 
+def test_join_qr_scales_without_cropping(client):
+    svg = client.get("/api/join").json()["qr_svg"]
+    opening_tag = svg[: svg.index(">")]
+
+    assert "viewBox=" in opening_tag
+    assert "width=" not in opening_tag
+
+
 def test_translate_unavailable_without_model(client):
     response = client.post("/api/translate", json={"text": "Hello", "target": "hin_Deva"})
 
